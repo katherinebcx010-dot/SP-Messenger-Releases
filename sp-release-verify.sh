@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Administrative release gate, no application source or signing keys.
 set -euo pipefail
-fail() { echo "::error::$1"; exit 1; }
+fail() { echo "::error::$1" >&2; exit 1; }
 repo='katherinebcx010-dot/SP-Messenger-Releases'
 cert='453b5178508107a62f35b778d24c527aff6e548a48f5ea0650fb97dfe23fdaa2'
 [[ "${GITHUB_REPOSITORY:-}" == "$repo" && "${GITHUB_REF:-}" == refs/heads/main ]] || fail 'Repositorio o rama no autorizados'
@@ -28,10 +28,12 @@ check_metadata() {
 check_apk() {
   local apk="$1" expected_version="$2" signature manifest code digest
   signature="$("$signer" verify --verbose --print-certs "$apk")" || fail "Verificacion criptografica fallida"
+  printf '%s\n' "$signature" >&2
   digest="$(printf '%s\n' "$signature" | sed -n 's/^Signer #[0-9]\+ certificate SHA-256 digest: //p')"
   [[ "$digest" == "$cert" ]] || fail 'Firma original no coincide o existe mas de un firmante'
   printf '%s\n' "$signature" | grep -Eq '^Verified using v(2|3|3\.1) scheme .*: true$' || fail 'Firma APK moderna no verificada'
   manifest="$("$aapt" dump badging "$apk" | sed -n '/^package: /p')" || fail "Manifiesto Android no verificable"
+  printf '%s\n' "$manifest" >&2
   [[ "$manifest" == "package: name='chat.sp.verde2' versionCode='"* ]] || fail 'Paquete Android incorrecto'
   [[ "$manifest" == *" versionName='$expected_version'"* ]] || fail 'VersionName no coincide'
   code="$(printf '%s\n' "$manifest" | sed -n "s/.* versionCode='\([0-9]\+\)'.*/\1/p")"
