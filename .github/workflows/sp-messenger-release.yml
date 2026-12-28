@@ -1,4 +1,4 @@
-name: SP Messenger - Verificar APK firmada
+name: SP Messenger - Verificar o publicar APK firmada
 
 on:
   workflow_dispatch:
@@ -18,6 +18,15 @@ on:
         required: true
         type: string
         default: 'a73fee41a49959ab8f159c4b8d2e9ced1ed2b12ddaef8ce8466c5a4192f89615'
+      mode:
+        description: Verificar publica, verificar borrador o publicar borrador
+        required: true
+        type: choice
+        default: verify_public
+        options:
+          - verify_public
+          - verify_draft
+          - publish_draft
 
 permissions:
   contents: read
@@ -26,10 +35,15 @@ concurrency:
   group: sp-messenger-release
   cancel-in-progress: false
 
+env:
+  VERSION: ${{ inputs.version }}
+  VERSION_CODE: ${{ inputs.version_code }}
+  EXPECTED_SHA256: ${{ inputs.sha256 }}
+
 jobs:
   verify:
     name: Verificacion de APK publica (solo lectura)
-    if: github.repository == 'katherinebcx010-dot/SP-Messenger-Releases' && github.ref == 'refs/heads/main'
+    if: github.repository == 'katherinebcx010-dot/SP-Messenger-Releases' && github.ref == 'refs/heads/main' && inputs.mode == 'verify_public'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -39,9 +53,24 @@ jobs:
       - name: Verificar integridad y certificado
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
-          VERSION_CODE: ${{ inputs.version_code }}
-          EXPECTED_SHA256: ${{ inputs.sha256 }}
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: 'false'
+          MODE: verify_public
+        run: bash sp-release-verify.sh
+
+  draft:
+    name: Verificacion o publicacion manual de borrador
+    if: github.repository == 'katherinebcx010-dot/SP-Messenger-Releases' && github.ref == 'refs/heads/main' && github.actor == 'katherinebcx010-dot' && github.triggering_actor == 'katherinebcx010-dot' && (inputs.mode == 'verify_draft' || inputs.mode == 'publish_draft')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verificar borrador y publicar solo si se solicito
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
         run: bash sp-release-verify.sh
