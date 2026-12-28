@@ -1,0 +1,47 @@
+name: SP Messenger - Verificar APK firmada
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (X.Y.Z)
+        required: true
+        type: string
+        default: '1.7.23'
+      version_code:
+        description: VersionCode de Android
+        required: true
+        type: string
+        default: '84'
+      sha256:
+        description: SHA-256 esperado de la APK firmada
+        required: true
+        type: string
+        default: 'a73fee41a49959ab8f159c4b8d2e9ced1ed2b12ddaef8ce8466c5a4192f89615'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sp-messenger-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verificacion de APK publica (solo lectura)
+    if: github.repository == 'katherinebcx010-dot/SP-Messenger-Releases' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verificar integridad y certificado
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: 'false'
+        run: bash sp-release-verify.sh
